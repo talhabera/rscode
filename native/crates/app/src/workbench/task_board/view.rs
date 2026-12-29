@@ -153,7 +153,7 @@ impl Workbench {
             .debug_selector(move || selector)
             .role(Role::TreeItem)
             .aria_level(1)
-            .aria_expanded(!group.collapsed)
+            .when(group.sessions > 0, |header| header.aria_expanded(!group.collapsed))
             .aria_label(group.title.clone())
             // The gap above keeps a header with the cards under it.
             .mt(px(12.))
@@ -165,7 +165,11 @@ impl Workbench {
             .border_1()
             .border_color(gpui::transparent_black())
             .when(!focused, |header| header.hover(|header| header.bg(self.color("list.hoverBackground"))))
-            .child(self.icon(if group.collapsed { "chevron-right" } else { "chevron-down" }, CHEVRON, 16., self.color("foreground")))
+            // An arrow with nothing under it would promise something.
+            .child(match group.sessions {
+                0 => div().flex_none().size(px(CHEVRON)),
+                _ => self.icon(if group.collapsed { "chevron-right" } else { "chevron-down" }, CHEVRON, 16., self.color("foreground")),
+            })
             .child(div().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().font_weight(FontWeight::SEMIBOLD).child(group.title.clone()))
             .children(group.status.clone().map(pill))
             .child(one_line(group.details.clone()).flex_1().text_size(px(12.)).text_color(dim))
@@ -227,7 +231,7 @@ impl Workbench {
                             .text_color(dim)
                             .child(self.icon(if card.in_worktree { "worktree" } else { "git-branch" }, 14., 12., dim))
                             .child(one_line(card.place.clone()))
-                            .children(card.activity.clone().map(|activity| div().flex_none().child(format!("·  {activity}")))),
+                            .children(card.activity.clone().map(|activity| div().flex_none().pl(px(4.)).child(format!("·  {activity}")))),
                     ),
             )
             .child(div().flex_none().text_size(px(12.)).when(waits, |state| state.font_weight(FontWeight::SEMIBOLD)).when(!waits, |state| state.text_color(dim)).child(look.label))
