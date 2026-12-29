@@ -223,6 +223,17 @@ pub fn is_minimized(window: &Window) -> bool {
     }
 }
 
+/// Whether any of the window can be seen: not minimized, on another space, hidden with its app or covered. Work that only
+/// feeds a view waits while it is false. True where the platform does not say.
+pub fn is_on_screen(window: &Window) -> bool {
+    #[cfg(target_os = "macos")]
+    return crate::dialog::app_kit_window(window).is_none_or(|window| window.occlusionState().contains(objc2_app_kit::NSWindowOcclusionState::Visible));
+    #[cfg(not(target_os = "macos"))]
+    {
+        !is_minimized(window)
+    }
+}
+
 /// `validateWindowState`: the display and bounds to open a restored window with, none when its display is gone or
 /// the bounds lie off it.
 pub fn window_bounds(ui: UiState, cx: &App) -> Option<(DisplayId, WindowBounds)> {

@@ -11,7 +11,7 @@ An editor tab that shows tasks as groups and the Claude Code sessions of the ope
 - `task_board/src/time.rs`: the time log. Lane `task-time`.
 - `task_board/src/lib.rs::load`: reads all three. One failing source is reported in `Loaded::errors` and does not hide the others.
 - `task_board/src/fixture.rs`: made-up data for tests and for work on the look.
-- `app/src/workbench/task_board.rs`: the tab, its command and its drawing. Lane `task-board`.
+- `app/src/workbench/task_board.rs`: the tab, its command, its refresh and what a card does. `app/src/workbench/task_board/rows.rs` turns a board into rows, `app/src/workbench/task_board/view.rs` draws them, `app/src/workbench/task_board/activate.rs` brings another app to the front. Lane `task-board`.
 
 The crate has no UI and no GPUI. Its functions block, so the app calls them on the background executor and never in a `render`.
 
@@ -53,6 +53,15 @@ A session belongs to one task. A task can have many sessions, in many worktrees.
 ## Time
 
 The time log has one note per session with `type: log`, `date`, `minutes`, `branch` and `session` (the id or its first eight characters). A task's total is the minutes of its sessions plus `manualMinutes`. Parallel sessions add up. The board only reads the log.
+
+## The tab
+
+- The rows are one list with one row height, so it lays out only what is in view. `app/src/workbench/task_board/rows.rs::rows` makes their texts when the board changes, not per frame.
+- Drawing the tab starts the refresh loop (`app/src/workbench/task_board.rs::poll_task_board`). A tick that finds the tab covered ends it, and the next draw starts it again. A tick in a window that cannot be seen (minimized, covered, on another space) reads nothing. One read runs at a time: a request during a read is one more read after it.
+- A read that changes nothing draws nothing, and one that does draws the editor part only.
+- A click on a card looks for a terminal whose shell is among the parents of the session's process: first in this window, then in the app's other windows. Else `app/src/workbench/task_board/activate.rs::activate_app` raises the nearest parent that is an app. That works on macOS only, and not for a session in a detached multiplexer: the multiplexer's server has no app above it. A notification says so.
+- Link to Task moves the session: the new link is written first, then the links of other notes go, each by the id as that note has it. Unlink is off for a session that is on its task only through `ref`, because no note holds a link to remove.
+- The tab reaches its data through `app/src/workbench/task_board.rs::Sources`, so a test gives it a board and sees what it asks for.
 
 ## Checks
 
