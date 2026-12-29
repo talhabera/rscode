@@ -781,6 +781,7 @@ impl Workbench {
                 _ if self.playground_active() => "workbench.editor.walkThroughPart",
                 super::welcome_page::WALKTHROUGH_SCHEME => "gettingStartedPage",
                 super::disassembly_view::DISASSEMBLY_SCHEME => "workbench.debug.disassemblyView",
+                super::task_board::TASK_BOARD_SCHEME => "rscode.editor.taskBoard",
                 _ if self.active_notebook_editor().is_some() => "workbench.editor.notebook",
                 // editor.contribution.ts: `TextResourceEditor` shows `UntitledTextEditorInput`.
                 "untitled" => "workbench.editors.textResourceEditor",

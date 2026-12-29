@@ -143,6 +143,7 @@ impl Workbench {
             }
             None if editor.document().scheme == super::extension_editor::EXTENSION_EDITOR_SCHEME => self.extension_editor_name(&editor.document().path),
             None if editor.document().scheme == super::welcome_page::WALKTHROUGH_SCHEME => self.walkthrough_editor_name(&editor.document().path),
+            None if editor.document().scheme == super::task_board::TASK_BOARD_SCHEME => super::task_board::title(),
             None if editor.document().scheme == super::disassembly_view::DISASSEMBLY_SCHEME => crate::nls::localize_key(Some("vs/workbench/contrib/debug/common/disassemblyViewInput#disassemblyInputName"), "Disassembly").into_owned(),
             None if editor.document().scheme == super::perf_view::PERF_SCHEME => crate::nls::localize_key(Some("vs/workbench/contrib/performance/browser/perfviewEditor#name"), "Startup Performance").into_owned(),
             None if editor.document().scheme == super::terminal_editor::TERMINAL_EDITOR_SCHEME => self.terminal_editor_name(&editor.document().path),

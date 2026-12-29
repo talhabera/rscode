@@ -49,6 +49,7 @@ Extensions start more processes (git, language servers). Those are children of t
 | `zed_extensions` | Runs Zed extension components on background workers with Wasmtime. The built-in `extensions/builtin/zed-support` connects their language servers and debug adapters to the extension host. | Port addition, see [Zed extensions](docs/extensions.md#zed-extensions). |
 | `treesitter` | VS Code's tree-sitter grammars on wasm, incremental parse trees, tree-sitter tokens and their token store. | `src/vs/editor/common/model/tokens/treeSitter` |
 | `diff` | The line and character diff. | `src/vs/editor/common/diff` |
+| `task_board` | The model of the task board: task notes, Claude Code sessions, time log ([docs/task-board.md](docs/task-board.md)). | none, a feature of this fork |
 | `ghostty_vt` | The terminal screen: libghostty-vt behind the types the terminal draws from. | none, it takes the place of xterm.js |
 | `pixeldiff` | Screenshot comparison for the port's tools. | none |
 

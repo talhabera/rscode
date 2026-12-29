@@ -43,6 +43,7 @@ semver = "1"
 sha2 = "0.11"
 serde_json.workspace = true
 storage = { path = "../storage" }
+task_board = { path = "../task_board" }
 regex = "1"
 onig = { version = "6.5", default-features = false }
 search = { path = "../search" }

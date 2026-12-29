@@ -316,6 +316,7 @@ pub fn menu(extensions: &[ScannedExtension]) -> Vec<MenuItem> {
         precondition: Expr::deserialize("!isSessionsWindow"),
         source: None,
     });
+    items.push(MenuItem { id: crate::workbench::task_board::OPEN_TASK_BOARD.into(), title: crate::workbench::task_board::command_title(), category: None, description: None, when: None, precondition: None, source: None });
     items.push(MenuItem { id: crate::workbench::add_gitignore::ADD_GITIGNORE.into(), title: crate::nls::localize_args("rscode/workbench/addGitignore#command", "Add Gitignore", &[]), category: None, description: None, when: None, precondition: None, source: None });
     // terminal.clipboard.contribution.ts `terminalAvailableWhenClause`, the precondition and so the f1 item's `when`.
     #[cfg(target_os = "linux")]

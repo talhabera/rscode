@@ -24,6 +24,7 @@ Find the row of the code you are about to change and read its file before the fi
 | `app/src/debug.rs`, `app/src/debug`: debug sessions, adapters, breakpoints | [debug.md](debug.md) |
 | `app/src/testing.rs`, `app/src/testing_coverage.rs`: test controllers, runs, results, coverage | [test-explorer.md](test-explorer.md) |
 | `app/src/scm.rs`, `app/src/scm_history.rs`: source control providers, the SCM view, quick diff | [scm.md](scm.md) |
+| `task_board`, `app/src/workbench/task_board.rs`: tasks, Claude Code sessions and time on one board | [task-board.md](task-board.md) |
 | `app/src/notebook.rs`, `app/src/notebook`: notebook models, kernels, cell editors, outputs | [notebooks.md](notebooks.md) |
 | A file named after an OS, a `cfg(target_os)`, `app/src/win32.rs`, `app/src/x11.rs` | [platform.md](platform.md) |
 | `unsafe` code, FFI, a raw pointer, a `Send` or `Sync` impl | [memory-safety.md](memory-safety.md) |

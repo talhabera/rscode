@@ -1003,6 +1003,9 @@ fn parse_default_table(os: Os) -> (Vec<Item>, Vec<Weighted>) {
     let key = if os == Os::Macintosh { "shift+alt+cmd+c" } else { "ctrl+shift+alt+c" };
     let rule = serde_json::json!({ "command": crate::editor::BLOCK_COMMENT_LINES, "when": "editorTextFocus && !editorReadonly" });
     items.push(rule_item(&rule, key, true).expect("a rule with a command"));
+    // This fork's task board (docs/task-board.md).
+    let key = if os == Os::Macintosh { "shift+alt+cmd+t" } else { "ctrl+shift+alt+t" };
+    items.push(rule_item(&serde_json::json!({ "command": crate::workbench::task_board::OPEN_TASK_BOARD }), key, true).expect("a rule with a command"));
     (items, weighted)
 }
 

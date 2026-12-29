@@ -123,6 +123,7 @@ mod proxy_auth;
 mod user_activity;
 mod process_explorer;
 mod views_welcome;
+pub(crate) mod task_board;
 pub(crate) mod welcome_page;
 pub mod walkthrough_part;
 mod hover;
@@ -516,6 +517,7 @@ pub struct Workbench {
     debug_inline_values: debug_inline_values::DebugInlineValues,
     debug_hover: debug_hover::DebugHover,
     disassembly_view: disassembly_view::DisassemblyView,
+    task_board: task_board::TaskBoard,
     color_detector: color_detector::ColorDetector,
     inline_completions: inline_completions::InlineCompletions,
     language_detection: language_detection::LanguageDetection,
@@ -1010,6 +1012,7 @@ impl Workbench {
             debug_inline_values: Default::default(),
             debug_hover: debug_hover::DebugHover::new(cx),
             disassembly_view: disassembly_view::DisassemblyView::new(cx),
+            task_board: task_board::TaskBoard::new(cx),
             color_detector: Default::default(),
             inline_completions: Default::default(),
             language_detection: Default::default(),
@@ -1317,6 +1320,7 @@ impl Workbench {
         workbench.register_localization_commands();
         workbench.register_new_file_commands();
         workbench.register_welcome_page_commands();
+        workbench.register_task_board_commands();
         workbench.register_playground_commands();
         workbench.register_process_explorer_commands();
         workbench.register_auxiliary_window_commands();
@@ -2044,7 +2048,7 @@ impl Workbench {
             )
             .map(|bar| self.with_bar_end_drop("activity", bar, layout::Part::SideBar, cx))
             .on_mouse_down(MouseButton::Right, cx.listener(|workbench, event: &MouseDownEvent, window, cx| workbench.show_activity_bar_context_menu(event.position, window, cx)))
-            .child(self.action_bar("global-activity", true, div().child(self.action_bar_item("global-activity", "manage",
+            .child(self.action_bar("global-activity", true, div().flex().flex_col().items_center().gap(px(if compact { 4. } else { 8. })).child(self.task_board_activity_item(hover, window, cx)).child(self.action_bar_item("global-activity", "manage",
                 self.icon(self.manage_activity_icon(), 36., 24., self.activity_item_foreground("global-activity", "manage", window, cx))
                     .id("manage")
                     .role(gpui::Role::Button)
@@ -2085,6 +2089,22 @@ impl Workbench {
         let icon = if active { self.active_view_icon("beaker") } else { self.inactive_view_icon("beaker", self.activity_item_foreground("activity", "workbench.view.testing", window, cx)) };
         let command = "workbench.view.testing";
         Some(self.activity_composite_item(self.action_bar_item("activity", command, icon.id(command), cx), "activity", command, self.testing_view.activity_title, self.container_drag_icon("beaker"), active, cx).debug_selector(move || command.to_owned()).cursor_pointer().child(self.composite_hover(self.testing_view.activity_title, command, hover)).on_click(cx.listener(move |workbench, event: &ClickEvent, window, cx| workbench.activity_item_clicked(active, command, event, window, cx))))
+    }
+
+    /// The task board's button above Manage. It opens an editor tab, so it is no view container that could move or hide.
+    fn task_board_activity_item(&self, hover: HoverOptions, window: &Window, cx: &mut Context<Self>) -> gpui::Stateful<Div> {
+        let command = task_board::OPEN_TASK_BOARD;
+        let icon = match self.task_board_active() {
+            true => self.active_view_icon(task_board::TASK_BOARD_ICON),
+            false => self.inactive_view_icon(task_board::TASK_BOARD_ICON, self.activity_item_foreground("global-activity", command, window, cx)),
+        };
+        self.action_bar_item("global-activity", command, icon.id(command), cx)
+            .debug_selector(move || command.to_owned())
+            .role(gpui::Role::Button)
+            .aria_label(task_board::title())
+            .cursor_pointer()
+            .child(self.hover_target(command, HoverContent::Text(task_board::title().into()), hover))
+            .on_click(cx.listener(move |workbench, _, window, cx| drop(workbench.execute_command(command, Vec::new(), window, cx))))
     }
 
     /// The checked view: a 32px rounded indicator behind the icon (activityaction.css); High Contrast
