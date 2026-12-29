@@ -55,6 +55,7 @@ fn sources(load: impl Fn() -> Loaded + Send + Sync + 'static) -> (Sources, Arc<C
             load()
         }),
         ancestors: Arc::new(|pid| Ok(vec![pid, 1])),
+        focus_url: Arc::new(|_| Ok(None)),
         link: Arc::new(move |note, session| {
             links.links.lock().unwrap().push(format!("link {} {session}", note.display()));
             Ok(())
@@ -271,6 +272,35 @@ fn a_card_without_a_terminal_here_brings_its_app_to_the_front_or_says_why_not(cx
     click(API_CARD, MouseButton::Left, cx);
     assert_eq!(calls.activated.lock().unwrap().len(), 2);
     assert_eq!(messages(&workbench, cx).len(), 1, "no message when the app came to the front");
+}
+
+#[gpui::test]
+fn a_card_in_a_warp_tab_opens_that_tab(cx: &mut TestAppContext) {
+    const TAB: &str = "warp://session/00000000000000000000000000000001";
+    let (mut sources, calls) = sources(|| loaded(fixture::board()));
+    sources.focus_url = Arc::new(|pid| Ok((pid == 4242).then(|| TAB.to_owned())));
+    let (workbench, cx) = open(sources, cx);
+    click(FORM_CARD, MouseButton::Left, cx);
+    assert_eq!(cx.opened_url().as_deref(), Some(TAB));
+    assert!(calls.activated.lock().unwrap().is_empty(), "the tab's link brings its app to the front");
+    assert!(messages(&workbench, cx).is_empty());
+}
+
+#[gpui::test]
+fn a_terminal_here_wins_over_a_warp_tab(cx: &mut TestAppContext) {
+    let (mut sources, _) = sources(|| loaded(fixture::board()));
+    // A shell started from Warp hands its variables on to an app started there, and that app to its terminals.
+    sources.focus_url = Arc::new(|_| Ok(Some("warp://session/00000000000000000000000000000001".to_owned())));
+    let (workbench, cx) = open(sources, cx);
+    workbench.update_in(cx, |workbench, window, cx| {
+        workbench.create_terminal(None, false, window, cx);
+        let id = workbench.terminal_view.active_instance_id().unwrap();
+        workbench.terminal_view.instance_mut(id).unwrap().pid = Some(4242);
+    });
+    run(&workbench, OPEN_TASK_BOARD, cx);
+    click(FORM_CARD, MouseButton::Left, cx);
+    assert!(workbench.update_in(cx, |workbench, window, _| workbench.terminal_view.focus.is_focused(window)));
+    assert_eq!(cx.opened_url(), None);
 }
 
 #[gpui::test]

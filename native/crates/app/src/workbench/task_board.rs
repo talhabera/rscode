@@ -66,6 +66,7 @@ pub struct TaskBoard {
 struct Sources {
     load: Arc<dyn Fn(&Config) -> Loaded + Send + Sync>,
     ancestors: Arc<dyn Fn(u32) -> io::Result<Vec<u32>> + Send + Sync>,
+    focus_url: Arc<dyn Fn(u32) -> io::Result<Option<String>> + Send + Sync>,
     link: Arc<LinkWriter>,
     unlink: Arc<LinkWriter>,
     activate: Rc<dyn Fn(&[u32]) -> bool>,
@@ -78,6 +79,7 @@ impl Default for Sources {
         Self {
             load: Arc::new(::task_board::load),
             ancestors: Arc::new(::task_board::sessions::process_ancestors),
+            focus_url: Arc::new(::task_board::sessions::focus_url),
             link: Arc::new(::task_board::store::link_session),
             unlink: Arc::new(::task_board::store::unlink_session),
             activate: Rc::new(activate::activate_app),
@@ -292,7 +294,7 @@ impl Workbench {
         }
     }
 
-    /// Shows the terminal that runs the session, else brings the app that does to the front.
+    /// Shows the terminal that runs the session, else its Warp tab, else brings the app that runs it to the front.
     fn open_session(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
         let Some(session) = self.task_board.session(id) else { return };
         let name = session.name.clone();
@@ -300,21 +302,26 @@ impl Workbench {
             self.notify_warning(localize_args("rscode/workbench/taskBoard#noProcess", "\"{0}\" has no process on this computer to show.", &[&name]));
             return cx.notify();
         };
-        let ancestors = self.task_board.sources.ancestors.clone();
-        let ancestors = cx.background_executor().spawn(async move { ancestors(pid) });
+        let (ancestors, focus_url) = (self.task_board.sources.ancestors.clone(), self.task_board.sources.focus_url.clone());
+        // Without the parents no terminal and no app matches, and without a link no tab does: the message covers both.
+        let found = cx.background_executor().spawn(async move { (ancestors(pid).unwrap_or_default(), focus_url(pid).ok().flatten()) });
         // Terminals open in the main window, also from a board in an editor window.
         let clicked = window.window_handle();
         let main_window = self.auxiliary_windows.main_window.unwrap_or(clicked);
         cx.spawn(async move |workbench, cx| {
-            // Without the parents no terminal and no app matches, which the message covers.
-            let pids = ancestors.await.unwrap_or_default();
+            let (pids, tab) = found.await;
             let _ = main_window.update(cx, |_, window, cx| {
                 let _ = workbench.update(cx, |workbench, cx| {
                     if workbench.show_terminal_of(&pids, window, cx) {
                         if main_window != clicked {
                             window.activate_window();
                         }
-                    } else if !workbench.show_terminal_of_other_window(&pids, window, cx) && !(workbench.task_board.sources.activate)(&pids) {
+                    } else if workbench.show_terminal_of_other_window(&pids, window, cx) {
+                        // Shown there.
+                    } else if let Some(tab) = &tab {
+                        // After the terminals: an app started from a Warp tab hands the tab's link on to its own terminals.
+                        cx.open_url(tab);
+                    } else if !(workbench.task_board.sources.activate)(&pids) {
                         workbench.notify_warning(localize_args("rscode/workbench/taskBoard#notShown", "\"{0}\" runs outside this window, and its app could not be brought to the front.", &[&name]));
                         cx.notify();
                     }
