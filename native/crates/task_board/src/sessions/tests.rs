@@ -7,7 +7,7 @@ use std::process::Command;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
-use super::{Source, ancestors, list, process_ancestors};
+use super::{Source, ancestors, focus_url, focus_url_in, list, process_ancestors};
 use crate::model::{Session, SessionState};
 
 /// A temporary folder that goes away with the test.
@@ -307,4 +307,42 @@ fn finds_the_parents_of_a_real_process() {
     let found = found.unwrap();
     assert_eq!(found[..2], [child.id(), own]);
     assert!(found.contains(&std::os::unix::process::parent_id()));
+}
+
+const FOCUS_URL: &str = "warp://session/0123456789abcdef0123456789abcdef";
+
+#[test]
+fn takes_only_a_well_formed_focus_url() {
+    let found = |text: &str| focus_url_in(text);
+    assert_eq!(found(&format!("claude HOME=/work WARP_FOCUS_URL={FOCUS_URL} TERM=xterm")).as_deref(), Some(FOCUS_URL));
+    assert_eq!(found("claude HOME=/work"), None);
+    // The arguments come before the environment, and a prompt can hold any text.
+    let fake = "WARP_FOCUS_URL=warp://session/ffffffffffffffffffffffffffffffff";
+    assert_eq!(found(&format!("claude -p {fake} HOME=/work WARP_FOCUS_URL={FOCUS_URL}")).as_deref(), Some(FOCUS_URL));
+    // The app opens the URL, so nothing else may pass.
+    for url in ["file:///work/run.command", "https://session/0123456789abcdef0123456789abcdef", "warp://action/new_tab?path=/work", "warp://session/0123", "warp://session/0123456789abcdef0123456789abcdeg", ""] {
+        assert_eq!(found(&format!("claude WARP_FOCUS_URL={url}")), None, "{url}");
+    }
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn reads_the_focus_url_of_a_real_process() {
+    // The system hides the environment of its own programs such as `sleep`, so the test runs itself as the other process.
+    if std::env::var_os("TASK_BOARD_TEST_WAIT").is_some() {
+        std::thread::sleep(Duration::from_secs(8));
+        return;
+    }
+    let mut child = Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", "sessions::tests::reads_the_focus_url_of_a_real_process"])
+        .env("TASK_BOARD_TEST_WAIT", "1")
+        .env("WARP_FOCUS_URL", FOCUS_URL)
+        .stdout(std::process::Stdio::null())
+        .spawn()
+        .unwrap();
+    let found = focus_url(child.id());
+    child.kill().unwrap();
+    child.wait().unwrap();
+    assert_eq!(found.unwrap().as_deref(), Some(FOCUS_URL));
+    assert_eq!(focus_url(child.id()).unwrap(), None, "the process has ended");
 }

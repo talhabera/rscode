@@ -31,6 +31,33 @@ pub fn process_ancestors(pid: u32) -> io::Result<Vec<u32>> {
     Ok(ancestors(&String::from_utf8_lossy(&table), pid))
 }
 
+/// The URL that brings the Warp tab of the process to the front, for a session outside the app's own terminals. `None`
+/// outside Warp, when the process has ended, and on another system than macOS. A background session can have the URL of
+/// the tab that launched it.
+pub fn focus_url(pid: u32) -> io::Result<Option<String>> {
+    if !cfg!(target_os = "macos") {
+        return Ok(None);
+    }
+    // Prints the arguments and then the whole environment, which can hold secrets: only the URL leaves this function.
+    match output(Command::new("/bin/ps").args(["-Eww", "-o", "command=", "-p", &pid.to_string()]), TIMEOUT) {
+        Ok(command) => Ok(focus_url_in(&String::from_utf8_lossy(&command))),
+        // `ps` ran and found no such process.
+        Err(error) if error.kind() == ErrorKind::Other => Ok(None),
+        Err(error) => Err(error),
+    }
+}
+
+/// The last `WARP_FOCUS_URL` in the output of `ps -E`. Warp does not document the variable, and the app opens the result,
+/// so only `warp<channel>://session/<32 hex digits>` counts.
+fn focus_url_in(command: &str) -> Option<String> {
+    let valid = |url: &&str| {
+        url.split_once("://session/").is_some_and(|(scheme, id)| {
+            scheme.starts_with("warp") && scheme.bytes().all(|byte| byte.is_ascii_lowercase()) && id.len() == 32 && id.bytes().all(|byte| byte.is_ascii_hexdigit())
+        })
+    };
+    command.split_whitespace().rev().filter_map(|word| word.strip_prefix("WARP_FOCUS_URL=")).find(valid).map(Into::into)
+}
+
 /// Where sessions are read from.
 struct Source<'a> {
     claude: &'a str,
